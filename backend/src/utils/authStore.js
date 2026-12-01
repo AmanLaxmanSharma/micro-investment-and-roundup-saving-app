@@ -65,7 +65,23 @@ export const listUsersByRole = async (role) => {
   return users.map((u) => sanitizeUser(u));
 };
 
-const DEFAULT_SEED_ADVISORS = [
+const DEFAULT_SEED_USERS = [
+  {
+    firstName: "Demo",
+    lastName: "Investor",
+    email: "user@sikka.com",
+    role: "investor",
+    phone: "+91 98000 11111",
+    password: "Password123!",
+  },
+  {
+    firstName: "Demo",
+    lastName: "Advisor",
+    email: "advisor@sikka.com",
+    role: "advisor",
+    phone: "+91 98000 22222",
+    password: "Password123!",
+  },
   {
     firstName: "Dr. Rajesh",
     lastName: "Sharma, CFP®",
@@ -94,34 +110,37 @@ const DEFAULT_SEED_ADVISORS = [
 
 export const seedAdvisors = async () => {
   try {
-    const hashedPassword = await bcrypt.hash("Password@123", 10);
-
     if (isMongoAvailable()) {
-      const count = await User.countDocuments({ role: "advisor" });
-      if (count === 0) {
-        const advisorsToInsert = DEFAULT_SEED_ADVISORS.map((adv) => ({
-          ...adv,
-          password: hashedPassword,
-        }));
-        await User.insertMany(advisorsToInsert);
-        console.log("Database seeded: Default Certified Advisors created.");
+      for (const seedUser of DEFAULT_SEED_USERS) {
+        const exists = await User.exists({ email: seedUser.email.toLowerCase() });
+        if (!exists) {
+          const hashedPassword = await bcrypt.hash(seedUser.password, 10);
+          await User.create({
+            ...seedUser,
+            email: seedUser.email.toLowerCase(),
+            password: hashedPassword,
+          });
+        }
       }
     } else {
-      const existingAdvisors = memoryUsers.filter((u) => u.role === "advisor");
-      if (existingAdvisors.length === 0) {
-        DEFAULT_SEED_ADVISORS.forEach((adv, idx) => {
+      for (const [idx, seedUser] of DEFAULT_SEED_USERS.entries()) {
+        const normalizedEmail = seedUser.email.toLowerCase();
+        const exists = memoryUsers.some((u) => u.email === normalizedEmail);
+        if (!exists) {
+          const hashedPassword = await bcrypt.hash(seedUser.password, 10);
           memoryUsers.push({
-            _id: `advisor_seed_${idx + 1}`,
-            ...adv,
+            _id: `seed_user_${idx + 1}`,
+            ...seedUser,
+            email: normalizedEmail,
             password: hashedPassword,
             createdAt: new Date(),
             updatedAt: new Date(),
           });
-        });
+        }
       }
     }
   } catch (err) {
-    console.warn("Seeding advisors warning:", err.message);
+    console.warn("Seeding users warning:", err.message);
   }
 };
 

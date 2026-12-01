@@ -14,6 +14,8 @@ import {
   FiLayers,
 } from "react-icons/fi";
 import LiveMarketWatcher from "../components/invest/LiveMarketWatcher";
+import CheckoutModal from "../components/payments/CheckoutModal";
+import RoundUpPopupModal from "../components/payments/RoundUpPopupModal";
 
 export default function InvestmentsPage() {
   const [investments, setInvestments] = useState([]);
@@ -21,6 +23,9 @@ export default function InvestmentsPage() {
   const [portfolios, setPortfolios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [checkoutData, setCheckoutData] = useState(null);
+  const [roundUpPrompt, setRoundUpPrompt] = useState(null);
+  const [authorizedBanks, setAuthorizedBanks] = useState([]);
 
   const formSectionRef = useRef(null);
 
@@ -110,29 +115,14 @@ export default function InvestmentsPage() {
 
   const onSubmit = async (data) => {
     const investAmount = parseFloat(data.amount);
-    const balance = parseAmount(wallet?.balance);
-
-    if (investAmount > balance) {
-      toast.error("Insufficient wallet balance. Please fund your wallet first.");
+    if (isNaN(investAmount) || investAmount < 1) {
+      toast.error("Minimum investment is ₹1.00.");
       return;
     }
-
-    setSubmitting(true);
-    try {
-      await api.post("/api/investments", {
-        ...data,
-        amount: investAmount,
-      });
-      toast.success(
-        `Successfully invested ₹${investAmount.toFixed(2)} into ${data.portfolioName}!`
-      );
-      reset();
-      fetchData();
-    } catch (err) {
-      // Handled
-    } finally {
-      setSubmitting(false);
-    }
+    setCheckoutData({
+      ...data,
+      amount: investAmount,
+    });
   };
 
   if (loading) {
@@ -332,6 +322,39 @@ export default function InvestmentsPage() {
           )}
         </div>
       </div>
+      <CheckoutModal
+        isOpen={Boolean(checkoutData)}
+        onClose={() => setCheckoutData(null)}
+        title="Confirm Micro-Investment"
+        subtitle={checkoutData?.portfolioName}
+        paymentType="investment"
+        amount={checkoutData?.amount}
+        recipient={checkoutData?.portfolioName}
+        description={`Investment in ${checkoutData?.portfolioName || "Portfolio"}`}
+        category="investment"
+        allowWallet={true}
+        extraPayload={{
+          portfolioName: checkoutData?.portfolioName,
+          allocation: checkoutData?.allocation,
+          riskLevel: checkoutData?.riskLevel,
+        }}
+        onPaymentSuccess={(data, authBanks) => {
+          setAuthorizedBanks(authBanks || []);
+          reset();
+          fetchData();
+          if (data?.roundUpPrompt?.eligible) {
+            setRoundUpPrompt(data.roundUpPrompt);
+          }
+        }}
+      />
+
+      <RoundUpPopupModal
+        roundUpPrompt={roundUpPrompt}
+        authorizedBanks={authorizedBanks}
+        isOpen={Boolean(roundUpPrompt)}
+        onClose={() => setRoundUpPrompt(null)}
+        onSuccess={() => fetchData()}
+      />
     </div>
   );
 }

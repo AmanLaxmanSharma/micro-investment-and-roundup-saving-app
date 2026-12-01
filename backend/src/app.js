@@ -18,7 +18,9 @@ import goalRoutes from "./routes/goalRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
 import marketRoutes from "./routes/marketRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 import { connectDB } from "./config/db.js";
+import { uploadDir } from "./config/multer.js";
 import { seedPortfolios } from "./utils/portfolioStore.js";
 import { seedAdvisors } from "./utils/authStore.js";
 
@@ -73,6 +75,7 @@ const limiter = rateLimit({
 app.use("/api", limiter);
 app.use(express.json());
 app.use(morgan("dev"));
+app.use("/uploads", express.static(uploadDir));
 
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
@@ -87,6 +90,7 @@ app.use("/api/goals", goalRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/market", marketRoutes);
+app.use("/api/payments", paymentRoutes);
 
 
 // Global Error Handler

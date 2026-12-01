@@ -80,7 +80,7 @@ const simulateFinancialAdvice = async (systemInstruction, userPrompt) => {
 
   if (prompt.includes("goal") || prompt.includes("save") || prompt.includes("house") || prompt.includes("car")) {
     if (hasGoals) {
-      return "Based on your active savings goals, you are currently moving towards your targets. I recommend allocating a small percentage ($5 - $10) of your round-up savings directly to these goals each week. You can also fund them manually from your Sikka Wallet balance.";
+      return "Based on your active savings goals, you are currently moving towards your targets. I recommend allocating a small percentage (₹50 - ₹200) of your round-up savings directly to these goals each week. You can also fund them manually from your Sikka Wallet balance.";
     }
     return "Setting specific target goals (like a house downpayment or travel fund) helps you structure your micro-investments. Try navigating to the 'Goals' tab to set your first target, and you can automate deposits from your wallet balance!";
   }

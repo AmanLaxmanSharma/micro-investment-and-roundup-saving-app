@@ -34,7 +34,7 @@ export const submitKyc = async (req, res, next) => {
       );
     }
 
-    const documentUrl = `/src/uploads/${req.file.filename}`;
+    const documentUrl = `/uploads/${req.file.filename}`;
 
     const kyc = await createOrUpdateKyc({
       userId: req.user.id,

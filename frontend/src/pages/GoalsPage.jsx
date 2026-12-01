@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
 import { parseAmount } from "../utils/parseAmount";
+import CheckoutModal from "../components/payments/CheckoutModal";
+import RoundUpPopupModal from "../components/payments/RoundUpPopupModal";
 import {
   FiTarget,
   FiPlusCircle,
@@ -25,6 +27,9 @@ export default function GoalsPage() {
   const [loading, setLoading] = useState(true);
   const [submittingGoal, setSubmittingGoal] = useState(false);
   const [contributeAmount, setContributeAmount] = useState({});
+  const [goalCheckout, setGoalCheckout] = useState(null);
+  const [roundUpPrompt, setRoundUpPrompt] = useState(null);
+  const [authorizedBanks, setAuthorizedBanks] = useState([]);
 
   const {
     register,
@@ -77,26 +82,13 @@ export default function GoalsPage() {
 
   const handleContribute = async (id, name) => {
     const amount = parseFloat(contributeAmount[id]);
-    const balance = parseAmount(wallet?.balance);
 
     if (isNaN(amount) || amount <= 0) {
       toast.error("Please enter a valid contribution amount.");
       return;
     }
 
-    if (amount > balance) {
-      toast.error("Insufficient wallet balance to make contribution.");
-      return;
-    }
-
-    try {
-      await api.post(`/api/goals/${id}/contribute`, { amount });
-      toast.success(`Contributed ₹${amount.toFixed(2)} to "${name}"!`);
-      setContributeAmount((prev) => ({ ...prev, [id]: "" }));
-      fetchData();
-    } catch (err) {
-      // Handled
-    }
+    setGoalCheckout({ id, name, amount });
   };
 
   const handleDelete = async (id) => {
@@ -379,6 +371,37 @@ export default function GoalsPage() {
           )}
         </div>
       </div>
+      <CheckoutModal
+        isOpen={Boolean(goalCheckout)}
+        onClose={() => setGoalCheckout(null)}
+        title="Fund Savings Goal"
+        subtitle={goalCheckout?.name}
+        paymentType="goal_contribution"
+        amount={goalCheckout?.amount}
+        recipient={goalCheckout?.name}
+        description={`Goal contribution: ${goalCheckout?.name || ""}`}
+        category="goal"
+        allowWallet={true}
+        extraPayload={{ goalId: goalCheckout?.id }}
+        onPaymentSuccess={(data, authBanks) => {
+          setAuthorizedBanks(authBanks || []);
+          if (goalCheckout?.id) {
+            setContributeAmount((prev) => ({ ...prev, [goalCheckout.id]: "" }));
+          }
+          fetchData();
+          if (data?.roundUpPrompt?.eligible) {
+            setRoundUpPrompt(data.roundUpPrompt);
+          }
+        }}
+      />
+
+      <RoundUpPopupModal
+        roundUpPrompt={roundUpPrompt}
+        authorizedBanks={authorizedBanks}
+        isOpen={Boolean(roundUpPrompt)}
+        onClose={() => setRoundUpPrompt(null)}
+        onSuccess={() => fetchData()}
+      />
     </div>
   );
 }

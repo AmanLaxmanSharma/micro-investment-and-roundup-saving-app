@@ -2,6 +2,35 @@ import { createRoundUpForUser } from "../utils/roundUpStore.js";
 import { updateTransactionForUser } from "../utils/transactionStore.js";
 
 /**
+ * Calculates spare-change round-off amount to the nearest step (default ₹10).
+ * For example: ₹243 -> target ₹250 (roundUp: ₹7.00); ₹250 -> target ₹260 (roundUp: ₹10.00).
+ * @param {number|string} rawAmount
+ * @param {number} step
+ * @returns {{ amount: number, roundedTarget: number, roundUpAmount: number } | null}
+ */
+export const calculateSuggestedRoundUp = (rawAmount, step = 10) => {
+  const amount = Number(rawAmount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return null;
+  }
+
+  const safeStep = Number(step) > 0 ? Number(step) : 10;
+  let roundedTarget = Math.ceil(amount / safeStep) * safeStep;
+  let roundUpAmount = parseFloat((roundedTarget - amount).toFixed(2));
+
+  if (roundUpAmount <= 0) {
+    roundedTarget = parseFloat((roundedTarget + safeStep).toFixed(2));
+    roundUpAmount = parseFloat(safeStep.toFixed(2));
+  }
+
+  return {
+    amount: parseFloat(amount.toFixed(2)),
+    roundedTarget: parseFloat(roundedTarget.toFixed(2)),
+    roundUpAmount,
+  };
+};
+
+/**
  * Evaluates a transaction and calculates round-up savings.
  * If eligible, creates a new RoundUp record and marks transaction as processed.
  * @param {Object} tx - The transaction object.
@@ -23,24 +52,19 @@ export const processTransactionRoundUp = async (tx) => {
     return null;
   }
 
-  // Spare change calculation: e.g., $12.45 -> $13.00 (round-up: $0.55)
-  const rounded = Math.ceil(amount);
-  let roundUpAmount = rounded - amount;
-
-  // Best practice: if transaction is a whole number (e.g. $15.00), round up by $1.00
-  if (roundUpAmount === 0) {
-    roundUpAmount = 1.0;
-  }
-
-  // Format to two decimal places
-  roundUpAmount = parseFloat(roundUpAmount.toFixed(2));
+  // Spare change calculation: e.g., ₹243.00 -> ₹250.00 (round-up: ₹7.00)
+  const calc = calculateSuggestedRoundUp(amount, 10);
+  if (!calc) return null;
 
   // Save the RoundUp record
   const roundUpRecord = await createRoundUpForUser(tx.userId, {
     transactionId: tx._id || tx.id,
     transactionAmount: amount,
-    roundUpAmount: roundUpAmount,
-    description: tx.description ? `Spare change: ${tx.description}` : "Spare change savings",
+    amount,
+    roundUpAmount: calc.roundUpAmount,
+    description: tx.description
+      ? `Spare change: ${tx.description}`
+      : "Spare change savings",
     status: "saved",
   });
 

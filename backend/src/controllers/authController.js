@@ -66,12 +66,11 @@ export const login = async (req, res, next) => {
       throw new CustomError("Invalid credentials", 401);
     }
 
-    // If role selection is provided during login, sync user role
-    if (role && ["investor", "advisor"].includes(role) && user.role !== role) {
-      user.role = role;
-      if (user.save) {
-        await user.save();
-      }
+    if (role && user.role !== role) {
+      throw new CustomError(
+        `This account is registered as ${user.role}. Please select the ${user.role} role to sign in.`,
+        403,
+      );
     }
 
     const token = generateToken(user);

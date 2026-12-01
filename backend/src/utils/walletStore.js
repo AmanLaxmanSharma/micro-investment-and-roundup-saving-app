@@ -48,12 +48,18 @@ export const updateWalletBalance = async (userId, changeAmount) => {
     if (isNaN(currentBalance)) currentBalance = 0.0;
 
     const newBalance = parseFloat((currentBalance + amount).toFixed(2));
+    if (newBalance < 0) {
+      throw new Error("Insufficient wallet balance");
+    }
     const decimalBalance = mongoose.Types.Decimal128.fromString(newBalance.toFixed(2));
     const updated = await Wallet.findOneAndUpdate(
-      { userId },
+      { userId, balance: wallet.balance },
       { balance: decimalBalance, currency: "INR" },
       { new: true }
     );
+    if (!updated) {
+      throw new Error("Concurrent wallet update conflict. Please retry.");
+    }
     return updated;
   }
 
@@ -63,7 +69,11 @@ export const updateWalletBalance = async (userId, changeAmount) => {
   let currentBalance = parseFloat(rawVal || 0);
   if (isNaN(currentBalance)) currentBalance = 0.0;
 
-  wallet.balance = parseFloat((currentBalance + amount).toFixed(2));
+  const newBalance = parseFloat((currentBalance + amount).toFixed(2));
+  if (newBalance < 0) {
+    throw new Error("Insufficient wallet balance");
+  }
+  wallet.balance = newBalance;
   wallet.currency = "INR";
   wallet.updatedAt = new Date();
   memoryWallets.set(key, wallet);

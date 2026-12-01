@@ -8,7 +8,9 @@ const roundUpSchema = new mongoose.Schema(
       required: true,
     },
     transactionId: { type: mongoose.Schema.Types.ObjectId, ref: "Transaction" },
-    amount: { type: Number, required: true },
+    paymentId: { type: mongoose.Schema.Types.ObjectId, ref: "Payment" },
+    transactionAmount: { type: Number },
+    amount: { type: Number },
     roundUpAmount: { type: Number, required: true },
     status: {
       type: String,

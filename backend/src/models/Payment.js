@@ -10,7 +10,43 @@ const paymentSchema = new mongoose.Schema(
     gateway: {
       type: String,
       required: true,
-      enum: ["stripe", "razorpay"],
+      enum: ["stripe", "razorpay", "bank", "wallet"],
+    },
+    bankAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "BankAccount",
+      default: null,
+    },
+    paymentType: {
+      type: String,
+      enum: [
+        "wallet_topup",
+        "upi_transfer",
+        "bill",
+        "merchant",
+        "investment",
+        "goal_contribution",
+      ],
+      default: "wallet_topup",
+    },
+    recipient: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    category: {
+      type: String,
+      trim: true,
+      default: "general",
+    },
+    idempotencyKey: {
+      type: String,
+      sparse: true,
     },
     gatewayOrderId: {
       type: String,
@@ -36,6 +72,28 @@ const paymentSchema = new mongoose.Schema(
       required: true,
       enum: ["created", "captured", "failed"],
       default: "created",
+    },
+    roundUpSuggested: {
+      type: Number,
+      default: 0,
+    },
+    roundUpClaimed: {
+      type: Boolean,
+      default: false,
+    },
+    roundUpAmount: {
+      type: Number,
+      default: 0,
+    },
+    roundUpBankAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "BankAccount",
+      default: null,
+    },
+    transactionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Transaction",
+      default: null,
     },
   },
   {

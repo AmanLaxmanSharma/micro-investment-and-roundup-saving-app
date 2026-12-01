@@ -1,12 +1,11 @@
 import {
   getOrCreateWalletForUser,
-  updateWalletBalance,
   listWalletTransactionsForUser,
-  createWalletTransaction,
 } from "../utils/walletStore.js";
 import {
   createPaymentIntentService,
   capturePaymentService,
+  redeemWalletToBankService,
 } from "../services/paymentService.js";
 import { sendSuccess } from "../utils/responseHelper.js";
 import CustomError from "../utils/customError.js";
@@ -57,37 +56,13 @@ export const confirmFundsDeposit = async (req, res, next) => {
 
 export const withdrawFunds = async (req, res, next) => {
   try {
-    const { amount } = req.body;
-    const withdrawAmount = parseFloat(amount);
-
-    if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
-      throw new CustomError("Withdrawal amount must be greater than zero", 400);
-    }
-
-    const wallet = await getOrCreateWalletForUser(req.user.id);
-    const balance = parseFloat(wallet.balance.toString());
-
-    if (balance < withdrawAmount) {
-      throw new CustomError("Insufficient wallet balance for withdrawal", 400);
-    }
-
-    // Deduct balance (amount passed as negative)
-    const updatedWallet = await updateWalletBalance(
-      req.user.id,
-      -withdrawAmount,
-    );
-
-    // Record ledger transaction
-    const tx = await createWalletTransaction(req.user.id, {
-      type: "withdrawal",
-      amount: withdrawAmount,
-      status: "success",
+    const { amount, bankAccountId } = req.body;
+    const result = await redeemWalletToBankService(req.user.id, {
+      amount,
+      bankAccountId,
     });
 
-    sendSuccess(res, "Withdrawal completed successfully", {
-      wallet: updatedWallet,
-      transaction: tx,
-    });
+    sendSuccess(res, "Wallet redeemed to your bank account successfully", result);
   } catch (error) {
     next(error);
   }

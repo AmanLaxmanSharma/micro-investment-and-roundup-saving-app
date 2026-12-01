@@ -38,7 +38,7 @@ export const createInvestment = async (req, res, next) => {
 
     if (balance < investAmount) {
       throw new CustomError(
-        `Insufficient wallet balance to invest $${investAmount.toFixed(2)}. Current balance: $${balance.toFixed(2)}`,
+        `Insufficient wallet balance to invest ₹${investAmount.toFixed(2)}. Current balance: ₹${balance.toFixed(2)}`,
         400,
       );
     }

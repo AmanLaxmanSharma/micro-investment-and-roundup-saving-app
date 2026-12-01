@@ -770,7 +770,11 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <a
-                          href={kyc.documentUrl}
+                          href={
+                            kyc.documentUrl?.startsWith("http")
+                              ? kyc.documentUrl
+                              : `${api.defaults.baseURL}${kyc.documentUrl}`
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-xs text-[#16A36A] hover:underline font-semibold"

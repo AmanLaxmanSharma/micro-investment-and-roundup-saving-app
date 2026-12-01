@@ -16,6 +16,21 @@ const bankAccountSchema = new mongoose.Schema(
       enum: ["checking", "savings", "investment"],
       default: "checking",
     },
+    balance: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: 25000.0,
+      get: (v) => (v ? parseFloat(v.toString()) : 0.0),
+    },
+    upiId: { type: String, trim: true, default: "" },
+    loginIdentifier: { type: String, trim: true, default: "" },
+    mpinHash: { type: String, select: false, default: "" },
+    isAuthorized: { type: Boolean, default: false },
+    authorizedAt: { type: Date, default: null },
+    mandateStatus: {
+      type: String,
+      enum: ["inactive", "active", "revoked"],
+      default: "inactive",
+    },
     status: {
       type: String,
       enum: ["pending", "verified", "rejected"],
@@ -23,7 +38,11 @@ const bankAccountSchema = new mongoose.Schema(
     },
     isPrimary: { type: Boolean, default: false },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: { getters: true },
+    toObject: { getters: true },
+  },
 );
 
 bankAccountSchema.index({ userId: 1 });

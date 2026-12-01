@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
+import CheckoutModal from "../components/payments/CheckoutModal";
 import {
   FiCreditCard,
   FiTrendingUp,
@@ -14,7 +16,8 @@ import {
   FiZap,
   FiClock,
   FiDollarSign,
-  FiSmartphone
+  FiSmartphone,
+  FiLock,
 } from "react-icons/fi";
 
 const parseAmount = (val) => {
@@ -32,24 +35,37 @@ export default function WalletPage() {
   const isAdvisor = user?.role === "advisor";
   const [wallet, setWallet] = useState(null);
   const [transactions, setTransactions] = useState([]);
+  const [banks, setBanks] = useState([]);
+  const [withdrawBankId, setWithdrawBankId] = useState("");
+  const [checkoutAmount, setCheckoutAmount] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [submittingDeposit, setSubmittingDeposit] = useState(false);
   const [submittingWithdraw, setSubmittingWithdraw] = useState(false);
-  
-  // Pending payment state for simulating payment authorizations
-  const [pendingPayment, setPendingPayment] = useState(null);
 
   const depositForm = useForm({ defaultValues: { amount: "" } });
   const withdrawForm = useForm({ defaultValues: { amount: "" } });
 
+  const authorizedBanks = banks.filter(
+    (b) => b.isAuthorized && b.mandateStatus === "active"
+  );
+
   const fetchWalletData = async () => {
     try {
-      const [walletRes, txRes] = await Promise.all([
+      const [walletRes, txRes, banksRes] = await Promise.all([
         api.get("/api/wallet"),
         api.get("/api/wallet/transactions"),
+        api.get("/api/banks"),
       ]);
       setWallet(walletRes.data.data.wallet);
       setTransactions(txRes.data.data.transactions || []);
+      const bankList = banksRes.data.data.accounts || [];
+      setBanks(bankList);
+      const authList = bankList.filter(
+        (b) => b.isAuthorized && b.mandateStatus === "active"
+      );
+      if (authList.length > 0 && !withdrawBankId) {
+        const primary = authList.find((b) => b.isPrimary) || authList[0];
+        setWithdrawBankId(primary._id || primary.id);
+      }
     } catch (err) {
       toast.error("Could not retrieve wallet balance details.");
     } finally {
@@ -61,102 +77,17 @@ export default function WalletPage() {
     fetchWalletData();
   }, []);
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      if (window.Razorpay) {
-        resolve(true);
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
-
   const handleDepositSubmit = async (data) => {
     const amountVal = parseFloat(data.amount);
     if (isNaN(amountVal) || amountVal < 1) {
       depositForm.setError("amount", { type: "manual", message: "Minimum deposit is ₹1.00" });
       return;
     }
-
-    setSubmittingDeposit(true);
-    try {
-      const response = await api.post("/api/wallet/deposit", {
-        amount: amountVal,
-      });
-      const order = response.data.data.order;
-
-      const isLoaded = await loadRazorpayScript();
-      const keyId = order.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-
-      if (isLoaded && window.Razorpay && keyId) {
-        const options = {
-          key: keyId,
-          amount: order.amountInPaise || Math.round(order.amount * 100),
-          currency: order.currency || "INR",
-          name: "Sikka Micro Investment",
-          description: "Wallet Cash Deposit",
-          order_id: order.gatewayOrderId,
-          handler: async function (res) {
-            try {
-              await api.post("/api/wallet/confirm-deposit", {
-                gatewayOrderId: res.razorpay_order_id,
-                gatewayPaymentId: res.razorpay_payment_id,
-                razorpaySignature: res.razorpay_signature,
-              });
-              toast.success(`Successfully added ₹${parseFloat(order.amount).toFixed(2)} to your Sikka Wallet!`);
-              depositForm.reset();
-              fetchWalletData();
-            } catch (err) {
-              toast.error("Payment verification failed.");
-            }
-          },
-          prefill: {
-            name: user?.name || "Sikka Investor",
-            email: user?.email || "",
-          },
-          theme: {
-            color: "#123B5D",
-          },
-        };
-        const rzp = new window.Razorpay(options);
-        rzp.on("payment.failed", function (res) {
-          toast.error(`Payment failed: ${res.error?.description || "Transaction declined"}`);
-        });
-        rzp.open();
-      } else {
-        // Fallback simulation modal
-        setPendingPayment(order);
-        toast.info("Payment intent created. Complete simulated authorization.");
-        depositForm.reset();
-      }
-    } catch (err) {
-      toast.error("Could not initiate deposit order.");
-    } finally {
-      setSubmittingDeposit(false);
-    }
+    setCheckoutAmount(amountVal);
   };
 
   const setPresetDeposit = (val) => {
     depositForm.setValue("amount", val.toString());
-  };
-
-  const confirmSimulatedPayment = async () => {
-    if (!pendingPayment) return;
-    try {
-      await api.post("/api/wallet/confirm-deposit", {
-        gatewayOrderId: pendingPayment.gatewayOrderId,
-        gatewayPaymentId: `pay_${Date.now()}`,
-      });
-      toast.success(`Allocated ₹${parseAmount(pendingPayment.amount).toFixed(2)} to wallet balance!`);
-      setPendingPayment(null);
-      fetchWalletData();
-    } catch (err) {
-      toast.error("Could not confirm deposit.");
-    }
   };
 
   const handleWithdrawSubmit = async (data) => {
@@ -176,10 +107,18 @@ export default function WalletPage() {
       return;
     }
 
+    if (!withdrawBankId) {
+      toast.error("Please log into a bank account in the Banks section to redeem funds.");
+      return;
+    }
+
     setSubmittingWithdraw(true);
     try {
-      await api.post("/api/wallet/withdraw", { amount });
-      toast.success(`Successfully withdrew ₹${amount.toFixed(2)} from Sikka Wallet.`);
+      await api.post("/api/wallet/withdraw", {
+        amount,
+        bankAccountId: withdrawBankId,
+      });
+      toast.success(`Redeemed ₹${amount.toFixed(2)} from Sikka Wallet to your bank account!`);
       withdrawForm.reset();
       fetchWalletData();
     } catch (err) {
@@ -312,49 +251,6 @@ export default function WalletPage() {
         </div>
       </div>
 
-      {/* Payment Authorization Modal (Simulated Fallback) */}
-      {pendingPayment && (
-        <div className="p-6 rounded-3xl border border-[#16A36A]/40 bg-white shadow-xl space-y-4 max-w-lg mx-auto border-l-4 border-l-[#16A36A]">
-          <div className="flex justify-between items-center border-b border-[#E2E8F0] pb-3">
-            <h4 className="font-extrabold text-[#1F2937] flex items-center gap-2 text-base">
-              <FiCheckCircle className="text-[#16A36A] w-5 h-5" />
-              Simulate Razorpay Gateway Authorization
-            </h4>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#DCFCE7] text-[#123B5D] border border-[#16A36A]/30">
-              TEST MODE
-            </span>
-          </div>
-          <div className="text-xs text-[#1F2937] space-y-1.5 font-mono bg-[#F5F7FA] p-4 rounded-xl border border-[#E2E8F0]">
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Order ID:</span>
-              <span className="text-[#1F2937] font-bold">{pendingPayment.gatewayOrderId}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Gateway:</span>
-              <span className="text-[#123B5D] font-bold">{pendingPayment.gateway.toUpperCase()}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Amount:</span>
-              <span className="text-[#16A36A] font-bold">₹{parseAmount(pendingPayment.amount).toFixed(2)}</span>
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <button
-              onClick={confirmSimulatedPayment}
-              className="flex-1 py-3 bg-[#16A36A] hover:bg-[#138959] text-white rounded-xl text-xs font-bold transition-all shadow-sm"
-            >
-              Authorize & Credit Funds Now
-            </button>
-            <button
-              onClick={() => setPendingPayment(null)}
-              className="px-4 py-3 border border-[#E2E8F0] hover:bg-[#F5F7FA] text-[#64748B] rounded-xl text-xs font-semibold"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Main Grid: Deposit/Withdraw & Transaction Log */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Actions */}
@@ -415,10 +311,9 @@ export default function WalletPage() {
 
                 <button
                   type="submit"
-                  disabled={submittingDeposit}
-                  className="w-full py-3.5 bg-[#16A36A] hover:bg-[#138959] text-white rounded-xl text-sm font-bold transition-all shadow-sm disabled:opacity-50 hover:scale-[1.01]"
+                  className="w-full py-3.5 bg-[#16A36A] hover:bg-[#138959] text-white rounded-xl text-sm font-bold transition-all shadow-sm hover:scale-[1.01]"
                 >
-                  {submittingDeposit ? "Initiating Deposit..." : "Proceed To Add Cash"}
+                  Proceed To Add Cash
                 </button>
               </form>
             </div>
@@ -429,15 +324,54 @@ export default function WalletPage() {
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-[#123B5D] flex items-center gap-2 font-outfit">
                 <FiArrowDownCircle className="text-[#DC2626] w-5 h-5" />
-                Withdraw Cash To Bank
+                Redeem Wallet To Bank
               </h3>
-              <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wider">NEFT / IMPS</span>
+              <span className="text-[10px] font-bold text-[#94A3B8] uppercase tracking-wider">REDEEMABLE</span>
             </div>
 
+            <p className="text-xs text-[#64748B] bg-[#F5F7FA] p-3 rounded-xl border border-[#E2E8F0]">
+              Wallet funds are reserved for <strong>Investments</strong>, <strong>Goals</strong>, or <strong>Redemption</strong> back to your logged-in bank account (not for external merchant payments).
+            </p>
+
+            {authorizedBanks.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-2">
+                <div className="font-bold flex items-center gap-1.5">
+                  <FiLock className="w-3.5 h-3.5" /> Bank Login Required for Redemption
+                </div>
+                <p>Log into a linked bank account first so Sikka can credit your redeemed balance.</p>
+                <Link
+                  to="/banks"
+                  className="inline-block px-3 py-1.5 rounded-lg bg-[#123B5D] text-white font-bold"
+                >
+                  Go to Banks & Login
+                </Link>
+              </div>
+            ) : (
             <form onSubmit={withdrawForm.handleSubmit(handleWithdrawSubmit)} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Withdrawal Amount (₹)
+                  Credit To Logged-In Bank
+                </label>
+                <select
+                  value={withdrawBankId}
+                  onChange={(e) => setWithdrawBankId(e.target.value)}
+                  className="block w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] text-[#1F2937] text-sm rounded-xl focus:outline-none focus:border-[#16A36A]"
+                >
+                  {authorizedBanks.map((b) => {
+                    const id = b._id || b.id;
+                    return (
+                      <option key={id} value={id}>
+                        {b.bankName} (•••• {(b.accountNumber || "").slice(-4)}) — Bal: ₹
+                        {parseAmount(b.balance).toFixed(2)}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Redemption Amount (₹)
                 </label>
                 <input
                   type="number"
@@ -463,9 +397,10 @@ export default function WalletPage() {
                 disabled={submittingWithdraw}
                 className="w-full py-3.5 bg-red-50 border border-red-200 text-[#DC2626] hover:bg-red-100 rounded-xl text-sm font-bold transition-all disabled:opacity-50"
               >
-                {submittingWithdraw ? "Processing Bank Settlement..." : "Request Bank Payout"}
+                {submittingWithdraw ? "Crediting Bank Account..." : "Redeem To Bank Account"}
               </button>
             </form>
+            )}
           </div>
         </div>
 
@@ -536,6 +471,22 @@ export default function WalletPage() {
           )}
         </div>
       </div>
+      <CheckoutModal
+        isOpen={Boolean(checkoutAmount)}
+        onClose={() => setCheckoutAmount(null)}
+        title="Add Funds To Sikka Wallet"
+        subtitle="Top up from your logged-in bank account or Razorpay"
+        paymentType="wallet_topup"
+        amount={checkoutAmount}
+        recipient="Sikka Cash Wallet"
+        description="Wallet Cash Deposit"
+        category="topup"
+        allowWallet={false}
+        onPaymentSuccess={() => {
+          depositForm.reset();
+          fetchWalletData();
+        }}
+      />
     </div>
   );
 }

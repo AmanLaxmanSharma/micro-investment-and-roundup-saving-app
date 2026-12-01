@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 import CustomError from "../utils/customError.js";
 
-const uploadDir = "/tmp/uploads";
+export const uploadDir = "/tmp/uploads";
 
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });

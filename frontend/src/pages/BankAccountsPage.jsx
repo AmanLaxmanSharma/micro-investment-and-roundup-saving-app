@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
-import { FiHome, FiLock, FiPlusCircle, FiTrash2, FiShield, FiCheck, FiCheckCircle } from "react-icons/fi";
+import { parseAmount } from "../utils/parseAmount";
+import BankLoginModal from "../components/payments/BankLoginModal";
+import {
+  FiHome,
+  FiLock,
+  FiPlusCircle,
+  FiTrash2,
+  FiShield,
+  FiCheckCircle,
+  FiLogOut,
+  FiArrowUpRight,
+  FiStar,
+} from "react-icons/fi";
 
 const POPULAR_BANKS = [
   { name: "HDFC Bank", code: "HDFC", logo: "🏦" },
@@ -19,7 +32,8 @@ export default function BankAccountsPage() {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-
+  const [loginBank, setLoginBank] = useState(null);
+  
   const {
     register,
     handleSubmit,
@@ -78,6 +92,26 @@ export default function BankAccountsPage() {
     try {
       await api.delete(`/api/banks/${id}`);
       toast.success("Bank account unlinked successfully.");
+      fetchAccounts();
+    } catch (err) {
+      // Intercepted
+    }
+  };
+
+  const handleBankLogout = async (id) => {
+    try {
+      await api.post(`/api/banks/${id}/logout`);
+      toast.info("Bank payment session disconnected.");
+      fetchAccounts();
+    } catch (err) {
+      // Intercepted
+    }
+  };
+
+  const handleSetPrimary = async (id) => {
+    try {
+      await api.patch(`/api/banks/${id}/primary`);
+      toast.success("Primary paying bank updated.");
       fetchAccounts();
     } catch (err) {
       // Intercepted
@@ -311,20 +345,80 @@ export default function BankAccountsPage() {
                       <span className="text-[#1F2937] font-mono">{acc.ifscCode}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Type:</span>
-                      <span className="text-[#1F2937] uppercase text-[10px] font-bold">{acc.accountType || "Savings"}</span>
+                      <span>UPI ID:</span>
+                      <span className="text-[#123B5D] font-mono font-semibold">{acc.upiId || "Set during login"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Bank Balance:</span>
+                      <span className="text-[#16A36A] font-mono font-extrabold">
+                        ₹{parseAmount(acc.balance).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center pt-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#123B5D] bg-[#DCFCE7] px-2.5 py-1 rounded-full border border-[#16A36A]/30">
-                      <FiCheckCircle className="w-3 h-3 text-[#16A36A]" /> VERIFIED MANDATE
-                    </span>
+                  <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
+                    {acc.isAuthorized ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#123B5D] bg-[#DCFCE7] px-2.5 py-1 rounded-full border border-[#16A36A]/30">
+                        <FiCheckCircle className="w-3 h-3 text-[#16A36A]" /> LOGGED IN & ACTIVE
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                        <FiLock className="w-3 h-3 text-amber-600" /> BANK LOGIN REQUIRED
+                      </span>
+                    )}
 
                     {acc.isPrimary && (
                       <span className="text-[10px] font-extrabold text-[#123B5D] bg-[#16A36A]/20 px-2.5 py-1 rounded-full border border-[#16A36A]/40 uppercase tracking-wider">
                         PRIMARY
                       </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E2E8F0]">
+                    {!acc.isAuthorized ? (
+                      <button
+                        type="button"
+                        onClick={() => setLoginBank(acc)}
+                        className="flex-1 py-2 px-3 rounded-xl bg-[#123B5D] hover:bg-[#0D2A42] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <FiLock className="w-3.5 h-3.5 text-[#4ADE80]" />
+                        Login to Bank
+                      </button>
+                    ) : (
+                      <>
+                        <Link
+                          to="/payments"
+                          className="flex-1 py-2 px-3 rounded-xl bg-[#16A36A] hover:bg-[#138959] text-white text-xs font-bold flex items-center justify-center gap-1 transition-all"
+                        >
+                          Pay Anywhere <FiArrowUpRight className="w-3.5 h-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setLoginBank(acc)}
+                          className="py-2 px-2.5 rounded-xl bg-[#F5F7FA] hover:bg-[#E2E8F0] text-[#123B5D] text-xs font-semibold border border-[#E2E8F0]"
+                          title="Re-authenticate / Update MPIN"
+                        >
+                          Re-Auth
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleBankLogout(acc._id)}
+                          className="py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-semibold border border-red-200"
+                          title="Disconnect Bank Session"
+                        >
+                          <FiLogOut className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                    {!acc.isPrimary && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetPrimary(acc._id)}
+                        className="py-2 px-2.5 rounded-xl bg-white hover:bg-[#F5F7FA] text-[#64748B] text-xs font-semibold border border-[#E2E8F0] flex items-center gap-1"
+                        title="Set as Primary Bank"
+                      >
+                        <FiStar className="w-3.5 h-3.5" /> Primary
+                      </button>
                     )}
                   </div>
                 </div>
@@ -333,6 +427,13 @@ export default function BankAccountsPage() {
           )}
         </div>
       </div>
+
+      <BankLoginModal
+        bank={loginBank}
+        isOpen={Boolean(loginBank)}
+        onClose={() => setLoginBank(null)}
+        onSuccess={() => fetchAccounts()}
+      />
     </div>
   );
 }

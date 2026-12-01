@@ -16,6 +16,7 @@ import WalletPage from "./pages/WalletPage";
 import GoalsPage from "./pages/GoalsPage";
 import AiPage from "./pages/AiPage";
 import AdvisoryPage from "./pages/AdvisoryPage";
+import PaymentsPage from "./pages/PaymentsPage";
 import HomePage from "./pages/HomePage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { clearCredentials } from "./redux/authSlice";
@@ -34,7 +35,8 @@ import {
   FiUserCheck,
   FiCpu,
   FiMessageSquare,
-  FiLayers
+  FiLayers,
+  FiSend
 } from "react-icons/fi";
 
 export default function App() {
@@ -170,6 +172,9 @@ export default function App() {
                   <Link to="/banks" className={navLinkClass('/banks')}>
                     <FiLock className="w-3.5 h-3.5 text-[#123B5D]" /> Banks
                   </Link>
+                  <Link to="/payments" className={navLinkClass('/payments')}>
+                    <FiSend className="w-3.5 h-3.5 text-[#16A36A]" /> Pay
+                  </Link>
                   <Link to="/roundups" className={navLinkClass('/roundups')}>
                     <FiZap className="w-3.5 h-3.5 text-[#D97706]" /> Round-Ups
                   </Link>
@@ -269,6 +274,9 @@ export default function App() {
                 <Link to="/banks" className="block px-3 py-2 text-sm font-semibold text-[#64748B] hover:text-[#123B5D] hover:bg-[#F5F7FA] rounded-lg">
                   Linked Banks
                 </Link>
+                <Link to="/payments" className="block px-3 py-2 text-sm font-semibold text-[#16A36A] hover:bg-[#DCFCE7] rounded-lg">
+                  Pay Anywhere
+                </Link>
                 <Link to="/transactions" className="block px-3 py-2 text-sm font-semibold text-[#64748B] hover:text-[#123B5D] hover:bg-[#F5F7FA] rounded-lg">
                   Transaction History
                 </Link>
@@ -335,6 +343,7 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/wallet" element={<WalletPage />} />
             <Route path="/banks" element={<BankAccountsPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/roundups" element={<RoundUpsPage />} />
             <Route path="/risk-profile" element={<RiskProfilePage />} />

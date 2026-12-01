@@ -22,6 +22,7 @@ const transactionSchema = new mongoose.Schema(
       default: "completed",
     },
     category: { type: String, default: "general" },
+    isRoundUpProcessed: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

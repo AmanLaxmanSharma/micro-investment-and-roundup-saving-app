@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useSelector } from "react-redux";
+import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
 import { parseAmount } from "../utils/parseAmount";
-import { FiActivity, FiPlusCircle, FiArrowUpRight, FiArrowDownLeft, FiShoppingBag, FiInfo, FiShield, FiTrendingUp } from "react-icons/fi";
+import CheckoutModal from "../components/payments/CheckoutModal";
+import RoundUpPopupModal from "../components/payments/RoundUpPopupModal";
+import { FiActivity, FiPlusCircle, FiArrowUpRight, FiArrowDownLeft, FiShoppingBag, FiInfo, FiShield, FiTrendingUp, FiSend } from "react-icons/fi";
 
 export default function TransactionsPage() {
   const { user } = useSelector((state) => state.auth);
@@ -13,6 +16,9 @@ export default function TransactionsPage() {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [merchantPay, setMerchantPay] = useState(null);
+  const [roundUpPrompt, setRoundUpPrompt] = useState(null);
+  const [authorizedBanks, setAuthorizedBanks] = useState([]);
 
   const {
     register,
@@ -88,16 +94,26 @@ export default function TransactionsPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10 space-y-10">
-      <div className="space-y-2">
-        <h2 className="text-3xl font-extrabold tracking-tight text-[#123B5D] flex items-center gap-3 font-outfit">
-          <FiActivity className="text-[#16A36A]" />
-          {isAdvisor ? "Investor Client Transaction & Audit Monitor" : "Simulated Spends & Ledger"}
-        </h2>
-        <p className="text-sm text-[#64748B]">
-          {isAdvisor
-            ? "Inspect investor client spend activities, categories, and automated round-up triggers to offer personalized advice."
-            : "Simulate standard checking expenses (withdrawals) to test automated spare change calculations."}
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-2">
+          <h2 className="text-3xl font-extrabold tracking-tight text-[#123B5D] flex items-center gap-3 font-outfit">
+            <FiActivity className="text-[#16A36A]" />
+            {isAdvisor ? "Investor Client Transaction & Audit Monitor" : "Simulated Spends & Ledger"}
+          </h2>
+          <p className="text-sm text-[#64748B]">
+            {isAdvisor
+              ? "Inspect investor client spend activities, categories, and automated round-up triggers to offer personalized advice."
+              : "Pay merchants using your logged-in bank (with Round-Off pop-up) or simulate checking spends."}
+          </p>
+        </div>
+        {!isAdvisor && (
+          <Link
+            to="/payments"
+            className="self-start px-4 py-2.5 rounded-xl bg-[#123B5D] hover:bg-[#0D2A42] text-white text-xs font-bold inline-flex items-center gap-2 shadow-sm"
+          >
+            <FiSend className="w-3.5 h-3.5 text-[#4ADE80]" /> Open Pay Anywhere Hub
+          </Link>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-3 gap-8 items-start">
@@ -246,6 +262,27 @@ export default function TransactionsPage() {
                   <span>Log Transaction</span>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={handleSubmit((formData) => {
+                  const amt = parseFloat(formData.amount);
+                  if (isNaN(amt) || amt <= 0) {
+                    toast.error("Enter a valid amount to pay.");
+                    return;
+                  }
+                  setMerchantPay({
+                    amount: amt,
+                    recipient: formData.description || "Merchant Payment",
+                    description: formData.description || "Merchant Payment",
+                    category: formData.category || "shopping",
+                  });
+                })}
+                className="w-full flex justify-center items-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold text-[#123B5D] bg-[#DCFCE7] hover:bg-[#BBF7D0] border border-[#16A36A]/30 transition-all"
+              >
+                <FiSend className="w-3.5 h-3.5 text-[#16A36A]" />
+                Pay Real-Time via Logged-In Bank (Round-Off Pop-Up)
+              </button>
             </form>
           </div>
         )}
@@ -325,6 +362,34 @@ export default function TransactionsPage() {
           )}
         </div>
       </div>
+      <CheckoutModal
+        isOpen={Boolean(merchantPay)}
+        onClose={() => setMerchantPay(null)}
+        title="Pay Merchant via Bank"
+        subtitle={merchantPay?.recipient}
+        paymentType="merchant"
+        amount={merchantPay?.amount}
+        recipient={merchantPay?.recipient}
+        description={merchantPay?.description}
+        category={merchantPay?.category}
+        allowWallet={false}
+        onPaymentSuccess={(data, authBanks) => {
+          setAuthorizedBanks(authBanks || []);
+          reset();
+          fetchData();
+          if (data?.roundUpPrompt?.eligible) {
+            setRoundUpPrompt(data.roundUpPrompt);
+          }
+        }}
+      />
+
+      <RoundUpPopupModal
+        roundUpPrompt={roundUpPrompt}
+        authorizedBanks={authorizedBanks}
+        isOpen={Boolean(roundUpPrompt)}
+        onClose={() => setRoundUpPrompt(null)}
+        onSuccess={() => fetchData()}
+      />
     </div>
   );
 }
