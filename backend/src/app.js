@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { apiLimiter } from "./middleware/rateLimiter.js";
 import { sendError } from "./utils/responseHelper.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -60,19 +60,8 @@ app.use(
 // Secure Express headers with Helmet
 app.use(helmet());
 
-// Rate limiting middleware
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per window
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res, next, options) => {
-    sendError(res, "Too many requests, please try again later.", [], 429);
-  },
-});
-
-// Apply rate limiter to all API calls
-app.use("/api", limiter);
+// Apply baseline rate limiter to all API calls
+app.use("/api", apiLimiter);
 app.use(express.json());
 app.use(morgan("dev"));
 app.use("/uploads", express.static(uploadDir));

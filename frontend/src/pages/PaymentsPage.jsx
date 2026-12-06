@@ -5,6 +5,7 @@ import api from "../services/api";
 import { parseAmount } from "../utils/parseAmount";
 import BankLoginModal from "../components/payments/BankLoginModal";
 import RoundUpPopupModal from "../components/payments/RoundUpPopupModal";
+import QrScannerModal from "../components/payments/QrScannerModal";
 import {
   FiSend,
   FiSmartphone,
@@ -17,6 +18,7 @@ import {
   FiCreditCard,
   FiHome,
   FiAlertCircle,
+  FiMaximize,
 } from "react-icons/fi";
 
 const BILL_PRESETS = [
@@ -44,6 +46,7 @@ export default function PaymentsPage() {
 
   const [loginBankTarget, setLoginBankTarget] = useState(null);
   const [roundUpPrompt, setRoundUpPrompt] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   const authorizedBanks = banks.filter(
     (b) => b.isAuthorized && b.mandateStatus === "active"
@@ -95,6 +98,18 @@ export default function PaymentsPage() {
     setAmount(preset.amount);
     setCategory(preset.category);
     setDescription(preset.label);
+  };
+
+  const handleQrScanned = (parsed) => {
+    setActiveTab("upi_transfer");
+    setRecipient(parsed.recipient || "");
+    if (parsed.amount) {
+      setAmount(parsed.amount);
+    }
+    if (parsed.description) {
+      setDescription(parsed.description);
+    }
+    setCategory("upi");
   };
 
   const handlePaySubmit = async (e) => {
@@ -212,6 +227,13 @@ export default function PaymentsPage() {
               ₹{walletBalance.toFixed(2)}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="px-4 py-2.5 rounded-2xl bg-[#16A36A] hover:bg-[#138959] text-white text-xs font-bold flex items-center gap-2 self-center shadow-sm transition-all"
+          >
+            <FiMaximize className="w-4 h-4" /> Scan &amp; Pay QR
+          </button>
           <Link
             to="/banks"
             className="px-4 py-2.5 rounded-2xl bg-[#123B5D] hover:bg-[#0D2A42] text-white text-xs font-bold flex items-center gap-2 self-center shadow-sm"
@@ -350,11 +372,20 @@ export default function PaymentsPage() {
 
                 {activeTab !== "wallet_topup" && (
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1">
-                      {activeTab === "upi_transfer"
-                        ? "Recipient UPI ID / Mobile"
-                        : "Merchant / Biller Name"}
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                        {activeTab === "upi_transfer"
+                          ? "Recipient UPI ID / Mobile"
+                          : "Merchant / Biller Name"}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setScannerOpen(true)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#16A36A] hover:text-[#138959]"
+                      >
+                        <FiMaximize className="w-3.5 h-3.5" /> Scan QR
+                      </button>
+                    </div>
                     <input
                       type="text"
                       value={recipient}
@@ -538,6 +569,12 @@ export default function PaymentsPage() {
         isOpen={Boolean(roundUpPrompt)}
         onClose={() => setRoundUpPrompt(null)}
         onSuccess={() => loadData()}
+      />
+
+      <QrScannerModal
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanSuccess={handleQrScanned}
       />
     </div>
   );

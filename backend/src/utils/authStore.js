@@ -1,6 +1,6 @@
-import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import { isMongoAvailable } from "../config/db.js";
+import { hashPassword } from "./helpers.js";
 
 const memoryUsers = [];
 
@@ -114,7 +114,7 @@ export const seedAdvisors = async () => {
       for (const seedUser of DEFAULT_SEED_USERS) {
         const exists = await User.exists({ email: seedUser.email.toLowerCase() });
         if (!exists) {
-          const hashedPassword = await bcrypt.hash(seedUser.password, 10);
+          const hashedPassword = await hashPassword(seedUser.password);
           await User.create({
             ...seedUser,
             email: seedUser.email.toLowerCase(),
@@ -127,7 +127,7 @@ export const seedAdvisors = async () => {
         const normalizedEmail = seedUser.email.toLowerCase();
         const exists = memoryUsers.some((u) => u.email === normalizedEmail);
         if (!exists) {
-          const hashedPassword = await bcrypt.hash(seedUser.password, 10);
+          const hashedPassword = await hashPassword(seedUser.password);
           memoryUsers.push({
             _id: `seed_user_${idx + 1}`,
             ...seedUser,

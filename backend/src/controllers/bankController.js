@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import {
   authorizeBankAccountForUser,
   createBankAccountForUser,
@@ -10,6 +9,7 @@ import {
   updateBankAccountForUser,
 } from "../utils/bankStore.js";
 import { sendSuccess } from "../utils/responseHelper.js";
+import { hashPassword } from "../utils/helpers.js";
 import CustomError from "../utils/customError.js";
 
 export const listBankAccounts = async (req, res, next) => {
@@ -60,7 +60,7 @@ export const loginBankAccount = async (req, res, next) => {
       throw new CustomError("Invalid 6-digit OTP code", 400);
     }
 
-    const mpinHash = await bcrypt.hash(String(mpin), 10);
+    const mpinHash = await hashPassword(String(mpin));
     const bankSlug = (existing.bankName || "sikka")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "")

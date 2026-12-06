@@ -1,6 +1,6 @@
 import Razorpay from "razorpay";
 import crypto from "crypto";
-import bcrypt from "bcryptjs";
+import { comparePassword } from "../utils/helpers.js";
 import {
   getPaymentByIdForUser,
   getPaymentByIdempotencyKey,
@@ -281,7 +281,7 @@ export const executeUnifiedPaymentService = async (userId, payload) => {
       throw new CustomError("Bank MPIN is not configured. Re-login to your bank account.", 403);
     }
 
-    const pinValid = await bcrypt.compare(String(mpin), bank.mpinHash);
+    const pinValid = await comparePassword(String(mpin), bank.mpinHash);
     if (!pinValid) {
       throw new CustomError("Invalid bank MPIN. Payment declined.", 401);
     }

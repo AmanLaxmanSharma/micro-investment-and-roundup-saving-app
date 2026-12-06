@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { hashPassword } from "../utils/helpers.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -21,8 +22,24 @@ const userSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     avatar: { type: String, default: "" },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        return ret;
+      },
+    },
+  },
 );
+
+// Guarantee password is always bcrypt-hashed before saving to MongoDB
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+  if (this.password && !this.password.startsWith("$2")) {
+    this.password = await hashPassword(this.password);
+  }
+});
 
 const User = mongoose.model("User", userSchema);
 

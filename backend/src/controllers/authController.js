@@ -1,5 +1,6 @@
 import {
   comparePassword,
+  DUMMY_PASSWORD_HASH,
   generateToken,
   hashPassword,
 } from "../utils/helpers.js";
@@ -57,6 +58,8 @@ export const login = async (req, res, next) => {
     const user = await findUserByEmail(email);
 
     if (!user) {
+      // Constant-time mitigation against email-enumeration timing attacks
+      await comparePassword(password, DUMMY_PASSWORD_HASH);
       throw new CustomError("Invalid credentials", 401);
     }
 

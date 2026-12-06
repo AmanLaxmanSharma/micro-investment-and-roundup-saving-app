@@ -119,10 +119,6 @@ export default function HomePage() {
 
       {/* 1. HERO SECTION */}
       <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 md:pt-24 pb-16 text-center space-y-8 animate-fade-in-up">
-        <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-[#E2E8F0] bg-[#DCFCE7] text-xs font-bold text-[#123B5D] shadow-2xs">
-          <FiZap className="w-4 h-4 text-[#16A36A]" />
-          <span>India's Smartest Micro-Investing & Round-Ups Platform</span>
-        </div>
 
         <h1 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tight leading-[1.08] text-[#123B5D]">
           Turn Spare Change Into <br className="hidden md:inline" />
@@ -247,11 +243,10 @@ export default function HomePage() {
                       key={idx}
                       type="button"
                       onClick={() => setSimulatedTx(tx)}
-                      className={`p-3.5 rounded-2xl border text-left transition-all ${
-                        simulatedTx.title === tx.title
+                      className={`p-3.5 rounded-2xl border text-left transition-all ${simulatedTx.title === tx.title
                           ? "bg-[#0D2A42] border-[#16A36A] shadow-sm"
                           : "bg-[#123B5D] border-[#1E5380] hover:bg-[#0D2A42]/70"
-                      }`}
+                        }`}
                     >
                       <div className="text-[11px] font-bold text-[#94A3B8]">{tx.category}</div>
                       <div className="text-sm font-bold text-white mt-0.5 truncate">{tx.title}</div>
