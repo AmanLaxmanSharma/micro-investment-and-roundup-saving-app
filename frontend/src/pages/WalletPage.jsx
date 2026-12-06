@@ -154,7 +154,7 @@ export default function WalletPage() {
           <p className="text-sm text-[#64748B] mt-1">
             {isAdvisor
               ? "Track client consultation fee settlements, monthly retainers, and bank payout logs."
-              : "Top up investment funds via UPI/Razorpay, withdraw earnings, and view live ledger logs."}
+              : "Top up investment funds from your logged-in bank, redeem to bank, and view live ledger logs."}
           </p>
         </div>
 
@@ -475,7 +475,7 @@ export default function WalletPage() {
         isOpen={Boolean(checkoutAmount)}
         onClose={() => setCheckoutAmount(null)}
         title="Add Funds To Sikka Wallet"
-        subtitle="Top up from your logged-in bank account or Razorpay"
+        subtitle="Top up directly from your logged-in bank account"
         paymentType="wallet_topup"
         amount={checkoutAmount}
         recipient="Sikka Cash Wallet"

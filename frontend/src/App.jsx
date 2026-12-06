@@ -393,7 +393,7 @@ export default function App() {
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#123B5D] mb-3">Security & Trust</h4>
               <ul className="space-y-2 text-xs">
                 <li className="flex items-center gap-1.5 text-[#64748B]"><FiShield className="text-[#16A36A]" /> 256-Bit SSL Encryption</li>
-                <li className="flex items-center gap-1.5 text-[#64748B]"><FiCheckCircle className="text-[#16A36A]" /> Razorpay Secured Checkout</li>
+                <li className="flex items-center gap-1.5 text-[#64748B]"><FiCheckCircle className="text-[#16A36A]" /> MPIN & Bank Mandate Secured</li>
                 <li className="flex items-center gap-1.5 text-[#64748B]"><FiLock className="text-[#123B5D]" /> Regulatory Advisory Protocol</li>
               </ul>
             </div>

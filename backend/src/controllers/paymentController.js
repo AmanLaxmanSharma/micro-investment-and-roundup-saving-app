@@ -1,26 +1,9 @@
 import {
   claimPaymentRoundUpService,
-  createPaymentIntentService,
   executeUnifiedPaymentService,
   listUserPaymentsService,
 } from "../services/paymentService.js";
 import { sendSuccess } from "../utils/responseHelper.js";
-
-export const createPaymentOrder = async (req, res, next) => {
-  try {
-    const { amount, currency, paymentType, recipient, description, category } =
-      req.body;
-    const order = await createPaymentIntentService(
-      req.user.id,
-      amount,
-      currency || "INR",
-      { paymentType, recipient, description, category },
-    );
-    sendSuccess(res, "Payment order initialized", { order });
-  } catch (error) {
-    next(error);
-  }
-};
 
 export const payAnywhere = async (req, res, next) => {
   try {

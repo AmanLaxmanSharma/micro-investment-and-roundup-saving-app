@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import api from "../../services/api";
 import { parseAmount } from "../../utils/parseAmount";
@@ -7,7 +6,6 @@ import BankLoginModal from "./BankLoginModal";
 import {
   FiCreditCard,
   FiLock,
-  FiShield,
   FiX,
   FiCheckCircle,
   FiAlertCircle,
@@ -28,7 +26,6 @@ export default function CheckoutModal({
   extraPayload = {},
   onPaymentSuccess,
 }) {
-  const { user } = useSelector((state) => state.auth);
   const [banks, setBanks] = useState([]);
   const [wallet, setWallet] = useState(null);
   const [source, setSource] = useState(allowWallet ? "wallet" : "bank");
@@ -37,7 +34,6 @@ export default function CheckoutModal({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [loginBankTarget, setLoginBankTarget] = useState(null);
-  const [pendingRazorpayOrder, setPendingRazorpayOrder] = useState(null);
 
   const authorizedBanks = banks.filter(
     (b) => b.isAuthorized && b.mandateStatus === "active"
@@ -65,7 +61,7 @@ export default function CheckoutModal({
         setSelectedBankId(primaryAuth._id || primaryAuth.id);
       }
       if (!allowWallet) {
-        setSource(authList.length > 0 ? "bank" : "razorpay");
+        setSource("bank");
       }
     } catch (err) {
       toast.error("Unable to load payment sources.");
@@ -77,47 +73,15 @@ export default function CheckoutModal({
   useEffect(() => {
     if (isOpen) {
       setMpin("");
-      setPendingRazorpayOrder(null);
+      setSource(allowWallet ? "wallet" : "bank");
       loadSources();
     }
-  }, [isOpen]);
+  }, [isOpen, allowWallet]);
 
   if (!isOpen) return null;
 
   const numericAmount = parseFloat(amount || 0);
   const walletBalance = parseAmount(wallet?.balance);
-
-  const loadRazorpayScript = () =>
-    new Promise((resolve) => {
-      if (window.Razorpay) return resolve(true);
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-
-  const completeRazorpayPayment = async ({
-    gatewayOrderId,
-    gatewayPaymentId,
-    razorpaySignature,
-  }) => {
-    const res = await api.post("/api/payments/pay", {
-      paymentType,
-      source: "razorpay",
-      amount: numericAmount,
-      recipient,
-      description,
-      category,
-      gatewayOrderId,
-      gatewayPaymentId,
-      razorpaySignature,
-      ...extraPayload,
-    });
-    toast.success("Payment completed successfully!");
-    onPaymentSuccess?.(res.data.data, banks.filter((b) => b.isAuthorized && b.mandateStatus === "active"));
-    onClose();
-  };
 
   const handlePaySubmit = async (e) => {
     e.preventDefault();
@@ -139,7 +103,7 @@ export default function CheckoutModal({
 
     if (source === "bank") {
       if (!selectedBankId) {
-        toast.error("Please select or log into a bank account first.");
+        toast.error("Please log into a bank account first.");
         return;
       }
       if (!/^\d{4,6}$/.test(mpin.trim())) {
@@ -150,59 +114,6 @@ export default function CheckoutModal({
 
     setSubmitting(true);
     try {
-      if (source === "razorpay") {
-        const intentRes = await api.post("/api/payments/intent", {
-          amount: numericAmount,
-          paymentType,
-          recipient,
-          description,
-          category,
-        });
-        const order = intentRes.data.data.order;
-        const isLoaded = await loadRazorpayScript();
-        const keyId = order.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
-
-        if (
-          isLoaded &&
-          window.Razorpay &&
-          keyId &&
-          keyId !== "your_razorpay_key_id" &&
-          order.gateway === "razorpay"
-        ) {
-          const rzp = new window.Razorpay({
-            key: keyId,
-            amount: order.amountInPaise || Math.round(numericAmount * 100),
-            currency: order.currency || "INR",
-            name: "Sikka Payments",
-            description: description || title || "Sikka Checkout",
-            order_id: order.gatewayOrderId,
-            handler: async (res) => {
-              try {
-                await completeRazorpayPayment({
-                  gatewayOrderId: res.razorpay_order_id,
-                  gatewayPaymentId: res.razorpay_payment_id,
-                  razorpaySignature: res.razorpay_signature,
-                });
-              } catch (err) {
-                toast.error("Razorpay payment verification failed.");
-              }
-            },
-            prefill: {
-              name: user?.name || "Sikka User",
-              email: user?.email || "",
-            },
-            theme: { color: "#123B5D" },
-          });
-          rzp.open();
-          setSubmitting(false);
-          return;
-        } else {
-          setPendingRazorpayOrder(order);
-          setSubmitting(false);
-          return;
-        }
-      }
-
       const idempotencyKey = `${paymentType}_${Date.now()}_${Math.random()
         .toString(36)
         .slice(2, 8)}`;
@@ -256,44 +167,6 @@ export default function CheckoutModal({
           {loading ? (
             <div className="p-10 text-center text-sm text-[#64748B]">
               Loading payment accounts...
-            </div>
-          ) : pendingRazorpayOrder ? (
-            <div className="p-6 space-y-4">
-              <div className="p-4 rounded-2xl bg-[#F5F7FA] border border-[#E2E8F0] space-y-1.5 text-xs font-mono">
-                <div className="flex justify-between">
-                  <span className="text-[#64748B]">Order ID:</span>
-                  <span className="font-bold text-[#1F2937]">
-                    {pendingRazorpayOrder.gatewayOrderId}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#64748B]">Amount:</span>
-                  <span className="font-bold text-[#16A36A]">
-                    ₹{numericAmount.toFixed(2)}
-                  </span>
-                </div>
-              </div>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    completeRazorpayPayment({
-                      gatewayOrderId: pendingRazorpayOrder.gatewayOrderId,
-                      gatewayPaymentId: `sim_pay_${Date.now()}`,
-                    })
-                  }
-                  className="flex-1 py-3 bg-[#16A36A] hover:bg-[#138959] text-white rounded-xl text-sm font-bold"
-                >
-                  Authorize Simulated Razorpay Payment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPendingRazorpayOrder(null)}
-                  className="px-4 py-3 border border-[#E2E8F0] rounded-xl text-sm font-semibold text-[#64748B]"
-                >
-                  Back
-                </button>
-              </div>
             </div>
           ) : (
             <form onSubmit={handlePaySubmit} className="p-6 space-y-5">
@@ -376,30 +249,8 @@ export default function CheckoutModal({
                       </div>
                     </div>
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#DCFCE7] text-[#123B5D]">
-                      Round-Off Eligible
+                      {paymentType === "wallet_topup" ? "Bank → Wallet" : "Round-Off Eligible"}
                     </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSource("razorpay")}
-                    className={`p-3.5 rounded-2xl border text-left flex items-center justify-between transition-all ${
-                      source === "razorpay"
-                        ? "border-[#16A36A] bg-[#DCFCE7]/40 ring-1 ring-[#16A36A]"
-                        : "border-[#E2E8F0] bg-white hover:border-[#123B5D]/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <FiShield className="w-5 h-5 text-[#16A36A]" />
-                      <div>
-                        <div className="text-sm font-bold text-[#1F2937]">
-                          Razorpay / Cards / NetBanking
-                        </div>
-                        <div className="text-xs text-[#64748B]">
-                          Pay via Razorpay secured gateway
-                        </div>
-                      </div>
-                    </div>
                   </button>
                 </div>
               </div>
@@ -431,7 +282,7 @@ export default function CheckoutModal({
                           href="/banks"
                           className="inline-block px-3 py-2 rounded-xl bg-[#123B5D] text-white font-bold"
                         >
-                          Go to Banks & Link Account
+                          Go to Banks &amp; Link Account
                         </a>
                       )}
                     </div>

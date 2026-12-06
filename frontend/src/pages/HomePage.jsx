@@ -171,7 +171,7 @@ export default function HomePage() {
           </div>
           <div className="flex items-center gap-2">
             <FiLock className="text-[#123B5D] w-4 h-4" />
-            <span>Razorpay Secure Gateway</span>
+            <span>MPIN & Bank Mandate Secured</span>
           </div>
           <div className="flex items-center gap-2">
             <FiAward className="text-[#16A36A] w-4 h-4" />

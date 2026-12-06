@@ -1,22 +1,5 @@
 import { body } from "express-validator";
 
-export const paymentIntentRules = [
-  body("amount")
-    .isFloat({ gt: 0, max: 1000000 })
-    .withMessage("Amount must be between ₹0.01 and ₹10,00,000"),
-  body("paymentType")
-    .optional()
-    .isIn([
-      "wallet_topup",
-      "upi_transfer",
-      "bill",
-      "merchant",
-      "investment",
-      "goal_contribution",
-    ])
-    .withMessage("Invalid payment type"),
-];
-
 export const payRules = [
   body("paymentType")
     .isIn([
@@ -29,8 +12,8 @@ export const payRules = [
     ])
     .withMessage("Invalid payment type"),
   body("source")
-    .isIn(["bank", "wallet", "razorpay"])
-    .withMessage("Payment source must be bank, wallet, or razorpay"),
+    .isIn(["bank", "wallet"])
+    .withMessage("Payment source must be bank or wallet"),
   body("amount")
     .isFloat({ gt: 0, max: 1000000 })
     .withMessage("Payment amount must be between ₹0.01 and ₹10,00,000"),

@@ -3,12 +3,10 @@ import {
   listWalletTransactionsForUser,
 } from "../utils/walletStore.js";
 import {
-  createPaymentIntentService,
-  capturePaymentService,
+  executeUnifiedPaymentService,
   redeemWalletToBankService,
 } from "../services/paymentService.js";
 import { sendSuccess } from "../utils/responseHelper.js";
-import CustomError from "../utils/customError.js";
 
 export const getWalletDetails = async (req, res, next) => {
   try {
@@ -19,36 +17,20 @@ export const getWalletDetails = async (req, res, next) => {
   }
 };
 
-export const depositFundsIntent = async (req, res, next) => {
+export const depositFundsFromBank = async (req, res, next) => {
   try {
-    const { amount } = req.body;
-    if (!amount || parseFloat(amount) <= 0) {
-      throw new CustomError("Deposit amount must be greater than zero", 400);
-    }
-
-    const order = await createPaymentIntentService(req.user.id, amount);
-    sendSuccess(res, "Deposit payment intent created", { order });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const confirmFundsDeposit = async (req, res, next) => {
-  try {
-    const { gatewayOrderId, gatewayPaymentId, razorpaySignature } = req.body;
-    if (!gatewayOrderId) {
-      throw new CustomError("Gateway order ID is required", 400);
-    }
-
-    const order = await capturePaymentService(
-      req.user.id,
-      gatewayOrderId,
-      gatewayPaymentId,
-      razorpaySignature
-    );
-    sendSuccess(res, "Deposit confirmed and funds allocated to wallet", {
-      order,
+    const { amount, bankAccountId, mpin } = req.body;
+    const result = await executeUnifiedPaymentService(req.user.id, {
+      paymentType: "wallet_topup",
+      source: "bank",
+      amount,
+      bankAccountId,
+      mpin,
+      recipient: "Sikka Cash Wallet",
+      description: "Bank to Sikka Wallet Top-Up",
+      category: "topup",
     });
+    sendSuccess(res, "Wallet topped up from your bank account successfully", result);
   } catch (error) {
     next(error);
   }

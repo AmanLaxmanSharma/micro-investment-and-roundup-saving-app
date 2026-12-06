@@ -1,6 +1,6 @@
 # Sikka — Micro-Investment, Pay-Anywhere & Spare-Change Round-Up Platform
 
-**Sikka** is a full-stack FinTech micro-investment and automated spare-change savings application built with **React**, **Node.js/Express**, **MongoDB/Mongoose** (with automatic in-memory fallback), **Socket.IO**, **Razorpay**, and **Google Gemini AI**.
+**Sikka** is a full-stack FinTech micro-investment and automated spare-change savings application built with **React**, **Node.js/Express**, **MongoDB/Mongoose** (with automatic in-memory fallback), **Socket.IO**, and **Google Gemini AI**.
 
 Users can link and log into their own bank accounts via a simulated NetBanking/OTP + MPIN portal, pay anywhere across the platform (UPI transfers, utility bills, merchants, investments, and savings goals), save spare-change round-offs into their Sikka Wallet via an instant post-payment pop-up, track live NSE/BSE/US market tickers, consult certified advisors, and chat with an AI financial copilot.
 
@@ -33,29 +33,30 @@ Users can link and log into their own bank accounts via a simulated NetBanking/O
 - **Simulated Bank Portal Login:** Users authenticate their linked bank account using a Customer ID / Mobile, 6-digit OTP, and a `bcryptjs`-hashed 4–6 digit Payment **MPIN**.
 - Displays **Logged In & Active** vs **Bank Login Required** status, live INR bank balance, UPI ID, **Set Primary**, **Re-Auth**, and **Disconnect** controls.
 
-### 3. Unified "Pay Anywhere" Hub (`/payments`) & Site-Wide Checkout
+### 3. Unified "Pay Anywhere" Hub (`/payments`), QR Scanner & Site-Wide Checkout
 - **Dedicated Payments Page (`/payments`):**
+  - **QR Code Scanner (`<QrScannerModal />`):** Scan live UPI/merchant QR codes via webcam (`jsqr`), upload QR images, paste `upi://pay?...` URIs, or test with sample merchant QRs to auto-fill recipient, amount, and note.
   - **UPI / P2P Transfer:** Pay any UPI ID or mobile number from a logged-in bank account.
   - **Bills & Merchants:** Quick presets (Electricity, Mobile Recharge, Broadband, Food Delivery, Grocery) or custom merchant payments.
   - **Bank → Wallet Top-Up:** Transfer funds directly from a logged-in bank account into the Sikka Wallet.
   - **Receipts & History:** Complete payment ledger showing funding source, status, and round-off status (with an option to claim any unclaimed round-off later).
-- **Reusable Site-Wide `<CheckoutModal />`:** Integrated across **Investments**, **Goals**, **Wallet**, and **Transactions** so users can pay directly from a logged-in bank account, Razorpay, or Sikka Wallet (where permitted).
+- **Reusable Site-Wide `<CheckoutModal />`:** Integrated across **Investments**, **Goals**, **Wallet**, and **Transactions** so users can pay directly from a logged-in bank account or Sikka Wallet (where permitted).
 
 ### 4. Post-Payment Round-Off Savings Pop-Up
-- Immediately after any bank or Razorpay payment (merchants, bills, UPI, investments, goals), `<RoundUpPopupModal />` appears.
+- Immediately after any bank payment (merchants, bills, UPI, QR scans, investments, goals), `<RoundUpPopupModal />` appears.
 - Suggests spare change rounded up to the next `₹10` (e.g., paying `₹243.00` rounds to `₹250.00` → **`₹7.00`** spare change; customizable via preset chips or manual input).
 - Clicking **Proceed** atomically deducts the round-off amount from the user's **logged-in bank account**, credits it to their **Sikka Wallet**, logs a `WalletTransaction`, and saves a `RoundUp` record.
 - Clicking **Skip** completes the payment without any extra debit.
 
 ### 5. Sikka Cash Wallet (`/wallet`)
 - Metallic virtual cash card UI with live INR balance, total deposits, total withdrawals/redemptions, and ledger history.
-- Supports **Add Funds** via logged-in bank account or Razorpay Checkout (with HMAC-SHA256 verification and simulated test fallback when keys are omitted).
+- Supports **Add Funds** directly from a logged-in bank account.
 - Supports **Redeem Wallet To Bank**, crediting redeemed wallet funds directly back into a selected logged-in bank account.
 
 ### 6. Micro-Investments & Live Market Watcher (`/investments`)
 - **Live Market Watcher:** Tracks Indian equities (`RELIANCE.NS`, `TCS.NS`, `HDFCBANK.NS`, `INFY.NS`, `TATAMOTORS.NS`), ETFs/Digital Gold (`NIFTYBEES.NS`, `GOLDBEES.NS`, `SILVERBEES.NS`), and Global Tech (`NVDA`, `AAPL`, `GOOGL`, `MSFT`), plus synthesized indices (`NIFTY 50`, `SENSEX`, `Sikka Gold Index`, `NASDAQ 100`).
 - Fetches initial quotes from Yahoo Finance (`query1.finance.yahoo.com`) and streams simulated 2.5-second live price ticks + sparklines via **Socket.IO**.
-- Invest in Conservative, Moderate, or Aggressive managed portfolios using **Sikka Wallet**, **Logged-in Bank**, or **Razorpay**.
+- Invest in Conservative, Moderate, or Aggressive managed portfolios using **Sikka Wallet** or a **Logged-in Bank Account**.
 
 ### 7. Goal-Based Savings (`/goals`) & Risk Profiling (`/risk-profile`)
 - Create target savings goals with target amount & target date and track progress bars.
@@ -80,11 +81,11 @@ Users can link and log into their own bank accounts via a simulated NetBanking/O
 
 | Action | Allowed Funding Sources | Triggers Round-Off Pop-Up? |
 | :--- | :--- | :---: |
-| **UPI / P2P Transfer** (`/payments`) | Logged-in Bank Account, Razorpay | ✅ Yes |
-| **Bills & Merchants** (`/payments`, `/transactions`) | Logged-in Bank Account, Razorpay | ✅ Yes |
-| **Micro-Investments** (`/investments`) | **Sikka Wallet**, Logged-in Bank Account, Razorpay | ✅ Yes (when paid via Bank / Razorpay) |
-| **Goal Contributions** (`/goals`) | **Sikka Wallet**, Logged-in Bank Account, Razorpay | ✅ Yes (when paid via Bank / Razorpay) |
-| **Wallet Top-Up** (`/wallet`, `/payments`) | Logged-in Bank Account, Razorpay | ❌ No |
+| **UPI / P2P / QR Transfer** (`/payments`) | Logged-in Bank Account | ✅ Yes |
+| **Bills & Merchants** (`/payments`, `/transactions`) | Logged-in Bank Account | ✅ Yes |
+| **Micro-Investments** (`/investments`) | **Sikka Wallet**, Logged-in Bank Account | ✅ Yes (when paid via Bank) |
+| **Goal Contributions** (`/goals`) | **Sikka Wallet**, Logged-in Bank Account | ✅ Yes (when paid via Bank) |
+| **Wallet Top-Up** (`/wallet`, `/payments`) | Logged-in Bank Account | ❌ No |
 | **Wallet Redemption** (`/wallet`) | **Sikka Wallet** → Credits Logged-in Bank Account | ❌ No |
 
 > **Important Rule Enforced on Server:** Sikka Wallet balance **cannot** be used for external payments (`upi_transfer`, `bill`, `merchant`, `wallet_topup`). The backend (`POST /api/payments/pay`) returns `403 Forbidden` if `source: "wallet"` is attempted on external payments. Wallet funds are strictly for **Investments**, **Goals**, and **Bank Redemption**.
@@ -108,7 +109,7 @@ Users can link and log into their own bank accounts via a simulated NetBanking/O
 - **Node.js (ES Modules)** + **Express 4**
 - **MongoDB** & **Mongoose 9** (`Decimal128` for currency precision)
 - **Socket.IO 4** (real-time market ticks & symbol room subscriptions)
-- **Razorpay Node SDK** (`razorpay`) + **Node `crypto`** (HMAC-SHA256 verification)
+- **Node `crypto`** (Unique order, transaction, and idempotency IDs)
 - **JSON Web Tokens** (`jsonwebtoken`) & **`bcryptjs`**
 - **Helmet**, **`express-rate-limit`**, **CORS**, **Morgan**, **`express-validator`**, **Multer 2**, **`dotenv`**
 
@@ -118,7 +119,7 @@ Users can link and log into their own bank accounts via a simulated NetBanking/O
 
 - **JWT Bearer Authentication:** `protect` middleware verifies signed JWTs and loads the sanitized user on every protected route; `authorizeRoles` enforces role-based permissions.
 - **No Plaintext Bank Passwords or MPIN Exposure:** Bank login does not store NetBanking passwords. Payment MPINs are hashed with `bcryptjs` (`saltRounds: 10`), marked `select: false` in Mongoose, and stripped by `sanitizeBankAccount`.
-- **Constant-Time Signature Verification:** Razorpay payment verification uses `crypto.timingSafeEqual` on HMAC-SHA256 digests (`gatewayOrderId|gatewayPaymentId`) and checks order ownership (`userId`) and capture status.
+- **Constant-Time Login Timing Protection:** Unknown-email logins execute a dummy `bcrypt.compare` before returning `401` to mitigate email-enumeration timing attacks.
 - **Idempotency & Anti-Replay:**
   - `POST /api/payments/pay` checks `idempotencyKey` to prevent duplicate payment submissions (`409 Conflict`).
   - `POST /api/payments/:id/roundup` uses an atomic `roundUpClaimed: false -> true` transition (`markPaymentRoundUpClaimed`) so spare change can never be deducted or credited twice for the same payment.
@@ -180,7 +181,7 @@ micro-investment-app/
 │       ├── services/
 │       │   ├── geminiService.js          # Gemini 1.5 Flash API + offline simulator
 │       │   ├── marketService.js          # Yahoo Finance sync & live tick generator
-│       │   ├── paymentService.js         # Razorpay, Pay Anywhere, Round-Up claim, Redeem
+│       │   ├── paymentService.js         # Pay Anywhere, Round-Up claim, Bank Redeem
 │       │   ├── riskProfileService.js     # Risk score calculation & portfolio matching
 │       │   └── roundUpService.js         # Nearest-₹10 round-off calculator & processor
 │       ├── socket/
@@ -203,7 +204,8 @@ micro-investment-app/
         │   │   └── LiveMarketWatcher.jsx # Real-time Socket.IO market dashboard & charts
         │   └── payments/
         │       ├── BankLoginModal.jsx    # Simulated Bank NetBanking + OTP + MPIN modal
-        │       ├── CheckoutModal.jsx     # Reusable Wallet / Bank / Razorpay checkout
+        │       ├── CheckoutModal.jsx     # Reusable Wallet / Bank checkout
+        │       ├── QrScannerModal.jsx    # Camera / image / UPI QR code scanner
         │       └── RoundUpPopupModal.jsx # Post-payment spare-change Bank → Wallet popup
         ├── pages/                        # Home, Login, Register, Dashboard, Wallet, Banks,
         │                                 # Payments, Transactions, RoundUps, RiskProfile,
@@ -238,8 +240,8 @@ micro-investment-app/
 | `/transactions` | Protected | `TransactionsPage` | Pay merchants via bank or simulate checking transactions |
 | `/roundups` | Protected | `RoundUpsPage` | Spare-change round-up analytics & ledger |
 | `/risk-profile` | Protected | `RiskProfilePage` | Risk tolerance questionnaire & portfolio recommendation |
-| `/investments` | Protected | `InvestmentsPage` | Live Socket.IO share market + invest via Wallet / Bank / Razorpay |
-| `/goals` | Protected | `GoalsPage` | Create savings goals & fund via Wallet / Bank / Razorpay |
+| `/investments` | Protected | `InvestmentsPage` | Live Socket.IO share market + invest via Wallet / Bank |
+| `/goals` | Protected | `GoalsPage` | Create savings goals & fund via Wallet / Bank |
 | `/ai` | Protected | `AiPage` | Sikka AI Financial Advisor chat |
 | `/advisory` | Protected | `AdvisoryPage` | Investor ↔ Certified Advisor messaging |
 | `/kyc` | Protected | `KycPage` | Upload identity verification documents & track KYC status |
@@ -269,14 +271,12 @@ All endpoints are prefixed under `/api`. Protected routes require `Authorization
 
 ### Payments & Round-Offs (`/api/payments`)
 - `GET /api/payments/history` *(Protected)* — List user's payment receipts and round-off status.
-- `POST /api/payments/intent` *(Protected, Rate-Limited)* — Initialize a Razorpay (or simulated gateway) payment order.
-- `POST /api/payments/pay` *(Protected, Rate-Limited)* — Execute a payment across `bank`, `wallet`, or `razorpay` for `upi_transfer`, `bill`, `merchant`, `wallet_topup`, `investment`, or `goal_contribution` (enforces Wallet non-payable rule on external payments; returns `roundUpPrompt`).
+- `POST /api/payments/pay` *(Protected, Rate-Limited)* — Execute a payment via `bank` or `wallet` for `upi_transfer`, `bill`, `merchant`, `wallet_topup`, `investment`, or `goal_contribution` (enforces Wallet non-payable rule on external payments; returns `roundUpPrompt`).
 - `POST /api/payments/:id/roundup` *(Protected, Rate-Limited)* — Deduct user-confirmed round-off spare change from a logged-in bank account and credit it to Sikka Wallet (atomic single-claim guard).
 
 ### Wallet (`/api/wallet`)
 - `GET /api/wallet` *(Protected)* — Get or create user's INR wallet.
-- `POST /api/wallet/deposit` *(Protected)* — Create a deposit payment order.
-- `POST /api/wallet/confirm-deposit` *(Protected)* — Verify Razorpay signature / capture deposit and credit wallet.
+- `POST /api/wallet/deposit` *(Protected, Rate-Limited)* — Top up Sikka Wallet directly from a logged-in bank account.
 - `POST /api/wallet/withdraw` *(Protected)* — Redeem wallet funds back into a logged-in bank account.
 - `GET /api/wallet/transactions` *(Protected)* — List wallet deposit, withdrawal, and investment spend logs.
 
@@ -333,8 +333,6 @@ NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
 MONGODB_URI=mongodb://127.0.0.1:27017/micro_investment
 JWT_SECRET=supersecretjwtkey
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 # Optional: Enables live Gemini 1.5 Flash responses (falls back to local simulator if omitted)
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
@@ -342,7 +340,6 @@ GEMINI_API_KEY=your_gemini_api_key_here
 ### Frontend (`frontend/.env` — see [frontend/.env.example](frontend/.env.example))
 ```env
 VITE_API_URL=http://localhost:5000
-VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
 ```
 
 ---

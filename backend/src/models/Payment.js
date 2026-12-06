@@ -10,7 +10,8 @@ const paymentSchema = new mongoose.Schema(
     gateway: {
       type: String,
       required: true,
-      enum: ["stripe", "razorpay", "bank", "wallet"],
+      enum: ["bank", "wallet"],
+      default: "bank",
     },
     bankAccountId: {
       type: mongoose.Schema.Types.ObjectId,
